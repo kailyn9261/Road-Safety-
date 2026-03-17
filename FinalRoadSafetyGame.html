@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Road Safety Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --accent:#f9c74f;--accent2:#f3722c;
+  --danger:#ff4757;--safe:#2ed573;
+  --neon:#00d2ff;--text:#f8f9fa;
+  --panel:rgba(10,10,30,.9);
+  --gw:560px;--gh:620px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:10px;
+  font-family:'Rajdhani',sans-serif;
+  background:linear-gradient(135deg,#0f0c29,#302b63,#24243e);
+  color:var(--text);overflow:hidden;
+}
+#hud{
+  display:flex;gap:18px;align-items:center;justify-content:center;
+  padding:7px 22px;border-radius:999px;
+  background:var(--panel);border:1px solid rgba(0,210,255,.2);
+  backdrop-filter:blur(10px);
+  font-family:'Orbitron',monospace;font-size:11px;letter-spacing:1px;z-index:10;
+}
+.hud-item{text-align:center;line-height:1.2}
+.hud-label{font-size:8px;opacity:.45;letter-spacing:2px;text-transform:uppercase}
+.hud-val{font-size:16px;font-weight:700;color:var(--accent)}
+.hud-val.danger{color:var(--danger)}
+.hud-val.safe{color:var(--safe)}
+.hud-val.warn{color:#ff9f43}
+#speedBar{width:100%;height:3px;background:rgba(255,255,255,.07);border-radius:2px;overflow:hidden;margin-top:2px}
+#speedFill{height:100%;width:0%;background:linear-gradient(to right,var(--safe),var(--accent),var(--danger));border-radius:2px;transition:width .3s}
+#gameArea{
+  width:var(--gw);height:var(--gh);position:relative;overflow:hidden;
+  border-radius:20px;border:2px solid rgba(0,210,255,.25);
+  box-shadow:0 0 60px rgba(0,210,255,.15),0 20px 60px rgba(0,0,0,.8);
+  z-index:10;background:#111118;
+}
+#road{position:absolute;inset:0;background:#111118}
+#road::before,#road::after{
+  content:'';position:absolute;top:0;bottom:0;width:7px;
+  background:repeating-linear-gradient(to bottom,#f9c74f 0,#f9c74f 14px,#cc0000 14px,#cc0000 28px);
+  opacity:.85;
+}
+#road::before{left:0}#road::after{right:0}
+.lDiv{
+  position:absolute;top:0;bottom:0;width:1px;
+  background:repeating-linear-gradient(to bottom,rgba(255,255,255,.38) 0,rgba(255,255,255,.38) 28px,transparent 28px,transparent 56px);
+  z-index:1;pointer-events:none;
+}
+.dashMk{
+  position:absolute;width:6px;height:40px;
+  background:rgba(255,255,255,.75);border-radius:3px;z-index:2;pointer-events:none;
+}
+.clearLane{
+  position:absolute;top:0;bottom:0;z-index:2;pointer-events:none;
+  background:rgba(46,213,115,.07);
+  border-left:2px solid rgba(46,213,115,.32);
+  border-right:2px solid rgba(46,213,115,.32);
+  transition:left .4s ease;
+}
+#crosswalk{
+  position:absolute;left:0;right:0;height:50px;z-index:4;
+  display:none;pointer-events:none;
+  border-top:2px solid rgba(255,255,255,.35);
+  border-bottom:2px solid rgba(255,255,255,.35);
+}
+.cwS{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.18)}
+.tlight{
+  position:absolute;top:16px;width:20px;height:72px;
+  background:linear-gradient(to bottom,#1a1a2e,#0d0d1a);
+  border-radius:12px;display:flex;flex-direction:column;
+  justify-content:space-around;align-items:center;
+  padding:5px;border:1px solid rgba(255,255,255,.08);
+  box-shadow:0 0 14px rgba(0,0,0,.8);z-index:7;
+}
+.tlL{left:14px}.tlR{right:14px}
+.bulb{width:10px;height:10px;border-radius:50%;background:#1a1a2e;border:1px solid rgba(255,255,255,.07);transition:all .3s}
+.bulb.on.red  {background:var(--danger);box-shadow:0 0 9px var(--danger),0 0 16px rgba(255,71,87,.4);transform:scale(1.2)}
+.bulb.on.amber{background:#ff9f43;      box-shadow:0 0 9px #ff9f43,      0 0 14px rgba(255,159,67,.4);transform:scale(1.15)}
+.bulb.on.green{background:var(--safe);  box-shadow:0 0 9px var(--safe),  0 0 16px rgba(46,213,115,.4);transform:scale(1.2)}
+#player{
+  width:52px;height:90px;position:absolute;z-index:6;
+  transition:left .1s cubic-bezier(.25,.46,.45,.94);
+  filter:drop-shadow(0 0 8px rgba(0,210,255,.5));
+}
+.tcar{width:48px;height:84px;position:absolute;z-index:5}
+.ped{width:26px;height:48px;position:absolute;z-index:7;display:flex;flex-direction:column;align-items:center}
+.ph{width:13px;height:13px;border-radius:50%;background:#ffcb91;border:2px solid #e8a56b;flex-shrink:0}
+.pb{width:11px;height:17px;border-radius:3px;margin-top:1px;flex-shrink:0}
+.pl{display:flex;gap:2px;margin-top:1px}
+.pl div{width:5px;height:12px;background:#2c3e50;border-radius:2px;transition:transform .18s}
+.cone{width:26px;height:34px;position:absolute;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.cone-b{position:relative;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:24px solid #f3722c}
+.cone-s{position:absolute;bottom:-14px;left:-7px;width:14px;height:3px;background:#fff;border-radius:1px}
+.cone-base{width:26px;height:7px;background:#c0392b;border-radius:2px}
+.overlay{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  justify-content:center;align-items:center;
+  gap:11px;z-index:20;text-align:center;padding:22px;backdrop-filter:blur(6px);
+}
+#startScreen{background:rgba(10,10,30,.96)}
+#gameOverScreen{background:rgba(20,5,5,.96);display:none}
+#pauseScreen{background:rgba(10,10,30,.92);display:none}
+.overlay h1,.overlay h2{font-family:'Orbitron',monospace;font-weight:900;letter-spacing:3px;text-transform:uppercase}
+.overlay h1{font-size:21px;color:var(--accent)}
+.overlay h2{font-size:25px;color:var(--danger)}
+.overlay p{font-size:12px;opacity:.75;line-height:1.6;max-width:380px}
+.rlist{list-style:none;text-align:left;font-size:11px;max-width:340px;display:flex;flex-direction:column;gap:4px}
+.rlist li{padding:4px 10px;background:rgba(255,255,255,.04);border-left:2px solid var(--neon);border-radius:0 4px 4px 0;opacity:.85}
+.stat-row{display:flex;gap:14px;margin-top:4px}
+.stat-box{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:9px 16px;text-align:center}
+.stat-box .val{font-family:'Orbitron',monospace;font-size:21px;font-weight:700;color:var(--accent)}
+.stat-box .lbl{font-size:9px;opacity:.5;letter-spacing:2px;text-transform:uppercase;margin-top:2px}
+#pauseTxt{font-family:'Orbitron',monospace;font-size:21px;font-weight:900;letter-spacing:6px;color:var(--neon);text-shadow:0 0 20px var(--neon)}
+#pedWait{
+  position:absolute;top:7px;left:50%;transform:translateX(-50%);
+  background:rgba(255,71,87,.9);color:#fff;
+  font-family:'Orbitron',monospace;font-size:9px;letter-spacing:1px;
+  padding:4px 12px;border-radius:999px;box-shadow:0 0 12px rgba(255,71,87,.5);
+  display:none;z-index:9;white-space:nowrap;
+}
+@keyframes hitFlash{0%{background:rgba(255,71,87,.5)}100%{background:transparent}}
+.hit-flash{position:absolute;inset:0;animation:hitFlash .4s ease-out forwards;z-index:8;pointer-events:none}
+button{
+  padding:7px 18px;border:none;border-radius:999px;font-size:11px;cursor:pointer;
+  font-family:'Orbitron',monospace;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#111;box-shadow:0 4px 14px rgba(249,199,79,.3);transition:all .14s;
+}
+button:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(249,199,79,.5)}
+button:active{transform:scale(.97)}
+.bsm{padding:4px 10px;font-size:13px}
+#controls{
+  display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:center;
+  padding:6px 14px;border-radius:12px;background:var(--panel);
+  border:1px solid rgba(255,255,255,.05);font-size:11px;z-index:10;
+}
+.kh{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:20px;padding:2px 5px;margin:0 1px;
+  border-radius:4px;background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.18);
+  font-size:10px;font-family:'Orbitron',monospace;
+}
+.cs{opacity:.3;margin:0 3px}
+#touchControls{display:none;gap:7px;z-index:10}
+@media(pointer:coarse){#touchControls{display:flex}}
+.tb{
+  width:52px;height:40px;border-radius:10px;
+  background:var(--panel);border:1px solid rgba(255,255,255,.15);
+  color:var(--text);font-size:17px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;user-select:none;-webkit-user-select:none;
+}
+.tb:active{background:rgba(255,255,255,.1)}
+@media(max-width:600px){:root{--gw:340px;--gh:560px}}
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hud-item"><div class="hud-label">Distance</div><div class="hud-val" id="scoreVal">0 m</div></div>
+  <div class="hud-item"><div class="hud-label">Hits</div><div class="hud-val" id="hitsVal">0 / 5</div></div>
+  <div class="hud-item"><div class="hud-label">Speed</div><div class="hud-val" id="speedVal">3.0</div><div id="speedBar"><div id="speedFill"></div></div></div>
+  <div class="hud-item"><div class="hud-label">Signal</div><div class="hud-val safe" id="lightVal">GREEN</div></div>
+</div>
+
+<div id="gameArea">
+  <div id="road"></div>
+  <div id="crosswalk"></div>
+  <div class="tlight tlL"><div id="rL" class="bulb"></div><div id="aL" class="bulb"></div><div id="gL" class="bulb"></div></div>
+  <div class="tlight tlR"><div id="rR" class="bulb"></div><div id="aR" class="bulb"></div><div id="gR" class="bulb"></div></div>
+  <div id="player">
+    <svg viewBox="0 0 52 90" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%">
+      <rect x="5" y="18" width="42" height="56" rx="8" fill="#00b4d8"/>
+      <rect x="7" y="16" width="38" height="58" rx="7" fill="#0096c7"/>
+      <rect x="11" y="6" width="30" height="28" rx="6" fill="#0077b6"/>
+      <rect x="13" y="8" width="26" height="18" rx="4" fill="#90e0ef" opacity=".88"/>
+      <rect x="13" y="50" width="26" height="14" rx="3" fill="#90e0ef" opacity=".58"/>
+      <ellipse cx="14" cy="73" rx="6" ry="5" fill="#ffd60a" opacity=".95"/>
+      <ellipse cx="38" cy="73" rx="6" ry="5" fill="#ffd60a" opacity=".95"/>
+      <rect x="7" y="13" width="9" height="5" rx="2" fill="#ff6b6b" opacity=".5" class="bl"/>
+      <rect x="36" y="13" width="9" height="5" rx="2" fill="#ff6b6b" opacity=".5" class="bl"/>
+      <rect x="0" y="20" width="8" height="16" rx="3" fill="#1a1a2e"/>
+      <rect x="44" y="20" width="8" height="16" rx="3" fill="#1a1a2e"/>
+      <rect x="0" y="56" width="8" height="16" rx="3" fill="#1a1a2e"/>
+      <rect x="44" y="56" width="8" height="16" rx="3" fill="#1a1a2e"/>
+    </svg>
+  </div>
+  <div id="pedWait">🚶 PEDESTRIAN CROSSING</div>
+  <div class="overlay" id="startScreen">
+    <h1>Road Safety</h1>
+    <p>Navigate 5 lanes of traffic. The crosswalk scrolls toward you on red — brake or dodge!</p>
+    <ul class="rlist">
+      <li>⬅ ➡  Change lanes (5 total)</li>
+      <li>Space  Brake your car</li>
+      <li>P  Pause</li>
+      <li>🟢 Green-highlighted lane is always clear</li>
+      <li>🟡 Amber = slow down, crosswalk incoming</li>
+      <li>🔴 Red — traffic stops; crosswalk scrolls toward you</li>
+      <li>🚨 Drive through crosswalk on red = −1 hit</li>
+      <li>🚶 Hit a pedestrian = −2 hits | 5 hits = Game Over</li>
+    </ul>
+    <button id="btnStart">START DRIVING</button>
+  </div>
+  <div class="overlay" id="gameOverScreen">
+    <h2>GAME OVER</h2>
+    <div class="stat-row">
+      <div class="stat-box"><div class="val" id="finalScore">0</div><div class="lbl">Meters</div></div>
+      <div class="stat-box"><div class="val" id="finalHits">0</div><div class="lbl">Hits</div></div>
+    </div>
+    <p>Watch the signals — brake before the crosswalk hits you!</p>
+    <button id="btnRestart">RETRY</button>
+  </div>
+  <div class="overlay" id="pauseScreen">
+    <div id="pauseTxt">PAUSED</div><p>Press P or tap Resume</p>
+    <button id="btnResume">RESUME</button>
+  </div>
+</div>
+
+<div id="controls">
+  <span>Move: <span class="kh">←</span><span class="kh">→</span></span>
+  <span class="cs">|</span>
+  <span>Brake: <span class="kh">Space</span></span>
+  <span class="cs">|</span>
+  <span>Pause: <span class="kh">P</span></span>
+  <span class="cs">|</span>
+  <span>Speed: <button class="bsm" id="btnSlower">−</button><button class="bsm" id="btnFaster">+</button></span>
+</div>
+<div id="touchControls">
+  <div class="tb" id="tL">⬅</div>
+  <div class="tb" id="tB">🛑</div>
+  <div class="tb" id="tR">➡</div>
+</div>
+
+<script>
+/* ─── LAYOUT ───────────────────────────────────────────
+   5 lanes, single direction (all traffic scrolls down).
+   Kerbs at edges. 4 lane dividers.
+   Player can be in any of the 5 lanes.
+   One lane is always clear (no obstacles spawned there).
+──────────────────────────────────────────────────────── */
+const GW=560, GH=620;
+const KERB=8;
+const NL=5;
+const LANE_W=(GW-KERB*2)/NL;
+const LANES=Array.from({length:NL},(_,i)=>KERB+LANE_W*i+LANE_W/2);
+
+const PW=52, PH=90;
+const TW=48, TH=84;
+const PDW=26, PDH=48;
+const CW_OBJ=26, CH_OBJ=34;
+const MAX_HITS=5;
+const PLAYER_BOTTOM=GH-28;
+const PLAYER_TOP=()=>PLAYER_BOTTOM-PH;
+const CAR_GAP=14;
+const GREEN_DUR=7000, AMBER_DUR=1500;
+const CROSSWALK_H=50;
+const CAR_COLORS=['#e74c3c','#e67e22','#9b59b6','#16a085','#2980b9','#f39c12','#1abc9c','#e91e63','#f06292','#0288d1'];
+
+/* ─── STATE ─── */
+let playerLane=2;
+let baseSpeed=3;
+let score=0, hits=0;
+let running=false, braking=false, paused=false;
+let lightPhase='green';
+let activePeds=0;
+let clearLane=-1;
+let lightTimer=null, spawnTimer=null, rampTimer=null, lastTime=0;
+let obstacles=[];
+let cwActive=false, cwPenalized=false, cwPedsSpawned=false, cwY=-CROSSWALK_H;
+let dashEls=[], dashOffsets=[];
+let clearLaneEl=null;
+
+/* ─── DOM ─── */
+const ga=document.getElementById('gameArea');
+const playerEl=document.getElementById('player');
+const cwEl=document.getElementById('crosswalk');
+const scoreVal=document.getElementById('scoreVal');
+const hitsVal=document.getElementById('hitsVal');
+const speedVal=document.getElementById('speedVal');
+const lightVal=document.getElementById('lightVal');
+const speedFill=document.getElementById('speedFill');
+const pedWait=document.getElementById('pedWait');
+
+/* ─── BUILD ROAD ─── */
+function buildRoad(){
+  document.querySelectorAll('.lDiv,.dashMk,.clearLane').forEach(e=>e.remove());
+  dashEls=[]; dashOffsets=[];
+
+  // 4 lane dividers
+  for(let i=1;i<NL;i++){
+    const d=document.createElement('div');
+    d.className='lDiv';
+    d.style.left=(KERB+LANE_W*i-0.5)+'px';
+    ga.appendChild(d);
+  }
+
+  // Crosswalk stripes
+  cwEl.innerHTML='';
+  const nS=12, sW=(GW-KERB*2)/nS;
+  for(let i=0;i<nS;i++){
+    if(i%2===0){
+      const s=document.createElement('div');
+      s.className='cwS';
+      s.style.left=(KERB+i*sW)+'px';
+      s.style.width=sW+'px';
+      cwEl.appendChild(s);
+    }
+  }
+
+  // Scrolling dash markers — one column per divider
+  const DASH_SP=110;
+  const nD=Math.ceil(GH/DASH_SP)+2;
+  for(let i=1;i<NL;i++){
+    const cx=KERB+LANE_W*i;
+    for(let d=0;d<nD;d++){
+      const el=document.createElement('div');
+      el.className='dashMk';
+      el.style.left=(cx-3)+'px';
+      ga.appendChild(el);
+      dashEls.push(el);
+      dashOffsets.push(d*DASH_SP);
+    }
+  }
+
+  // Clear lane highlight
+  if(!clearLaneEl){
+    clearLaneEl=document.createElement('div');
+    clearLaneEl.className='clearLane';
+    ga.appendChild(clearLaneEl);
+  }
+}
+
+let dashScrollAcc=0;
+function updateDashes(dt, spd){
+  dashScrollAcc+=spd*dt*0.06;
+  const DASH_SP=110;
+  const totalSpan=DASH_SP*(Math.ceil(GH/DASH_SP)+2);
+  for(let i=0;i<dashEls.length;i++){
+    let y=(dashOffsets[i]+dashScrollAcc)%totalSpan;
+    if(y<0) y+=totalSpan;
+    dashEls[i].style.top=y+'px';
+  }
+}
+
+function pickClearLane(){
+  clearLane=Math.floor(Math.random()*NL);
+  clearLaneEl.style.left=(KERB+LANE_W*clearLane)+'px';
+  clearLaneEl.style.width=LANE_W+'px';
+  clearLaneEl.style.display='block';
+}
+
+function pickFreeLane(){
+  const avail=[];
+  for(let i=0;i<NL;i++) if(i!==clearLane) avail.push(i);
+  return avail[Math.floor(Math.random()*avail.length)];
+}
+
+/* ─── TRAFFIC LIGHT ─── */
+function setLight(phase){
+  lightPhase=phase;
+  const r=phase==='red', a=phase==='amber', g=phase==='green';
+  ['rL','rR'].forEach(id=>document.getElementById(id).className='bulb'+(r?' on red':''));
+  ['aL','aR'].forEach(id=>document.getElementById(id).className='bulb'+(a?' on amber':''));
+  ['gL','gR'].forEach(id=>document.getElementById(id).className='bulb'+(g?' on green':''));
+  lightVal.textContent=r?'RED':a?'AMBER':'GREEN';
+  lightVal.className='hud-val '+(r?'danger':a?'warn':'safe');
+}
+
+function startGreen(){
+  setLight('green');
+  pickClearLane();
+  obstacles.forEach(o=>{if(o.type==='car'){o.stopped=false;o.slot=undefined;}});
+  cwActive=false; cwPenalized=false; cwPedsSpawned=false;
+  cwY=-CROSSWALK_H;
+  cwEl.style.display='none';
+  lightTimer=setTimeout(startAmber,GREEN_DUR);
+}
+function startAmber(){
+  setLight('amber');
+  lightTimer=setTimeout(startRed,AMBER_DUR);
+}
+function startRed(){
+  setLight('red');
+  cwY=-CROSSWALK_H;
+  cwActive=true;
+  cwPenalized=false;
+  cwPedsSpawned=false;
+  cwEl.style.top=cwY+'px';
+  cwEl.style.display='block';
+}
+function onPedDone(){
+  activePeds=Math.max(0,activePeds-1);
+  if(activePeds<=0){
+    pedWait.style.display='none';
+    if(lightPhase==='red'){
+      clearTimeout(lightTimer);
+      lightTimer=setTimeout(startGreen,600);
+    }
+  }
+}
+
+/* ─── FACTORIES ─── */
+function makeCarEl(){
+  const el=document.createElement('div');
+  el.className='tcar';
+  const c1=CAR_COLORS[Math.floor(Math.random()*CAR_COLORS.length)];
+  const c2=CAR_COLORS[Math.floor(Math.random()*CAR_COLORS.length)];
+  el.innerHTML=`<svg viewBox="0 0 48 84" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%">
+    <rect x="3" y="12" width="42" height="56" rx="8" fill="${c1}"/>
+    <rect x="5" y="10" width="38" height="58" rx="7" fill="${c2}" opacity=".7"/>
+    <rect x="8" y="3"  width="32" height="26" rx="5" fill="${c1}" opacity=".9"/>
+    <rect x="10" y="5" width="28" height="18" rx="4" fill="#caf0f8" opacity=".65"/>
+    <rect x="10" y="46" width="28" height="13" rx="3" fill="#caf0f8" opacity=".45"/>
+    <ellipse cx="12" cy="65" rx="6" ry="4" fill="#ffd60a" opacity=".9"/>
+    <ellipse cx="36" cy="65" rx="6" ry="4" fill="#ffd60a" opacity=".9"/>
+    <rect x="4"  y="8"  width="9" height="5" rx="2" fill="#ff6b6b"/>
+    <rect x="35" y="8"  width="9" height="5" rx="2" fill="#ff6b6b"/>
+    <rect x="0"  y="15" width="7" height="14" rx="3" fill="#111"/>
+    <rect x="41" y="15" width="7" height="14" rx="3" fill="#111"/>
+    <rect x="0"  y="49" width="7" height="14" rx="3" fill="#111"/>
+    <rect x="41" y="49" width="7" height="14" rx="3" fill="#111"/>
+  </svg>`;
+  return el;
+}
+function makePedEl(){
+  const el=document.createElement('div');
+  el.className='ped';
+  const cols=['#e74c3c','#2ecc71','#f39c12','#9b59b6','#3498db','#e91e63','#ff7675'];
+  const bc=cols[Math.floor(Math.random()*cols.length)];
+  el.innerHTML=`<div class="ph"></div><div class="pb" style="background:${bc}"></div>
+    <div class="pl"><div></div><div></div></div>`;
+  return el;
+}
+function makeConeEl(){
+  const el=document.createElement('div');
+  el.className='cone';
+  el.innerHTML=`<div class="cone-b"><div class="cone-s"></div></div><div class="cone-base"></div>`;
+  return el;
+}
+
+/* ─── SPAWN ─── */
+function spawnCar(){
+  if(!running||paused) return;
+  const lane=pickFreeLane();
+  const el=makeCarEl();
+  const x=LANES[lane]-TW/2;
+  el.style.cssText=`left:${x}px;top:${-TH}px`;
+  ga.appendChild(el);
+  obstacles.push({el,x,y:-TH,type:'car',lane,stopped:false,slot:undefined});
+}
+function spawnCone(){
+  if(!running||paused) return;
+  const lane=pickFreeLane();
+  const el=makeConeEl();
+  const x=LANES[lane]-CW_OBJ/2;
+  el.style.cssText=`left:${x}px;top:${-CH_OBJ}px`;
+  ga.appendChild(el);
+  obstacles.push({el,x,y:-CH_OBJ,type:'cone',lane,stopped:false});
+}
+function spawnPed(){
+  const fromLeft=Math.random()<0.5;
+  const el=makePedEl();
+  const startX=fromLeft?-PDW-8:GW+8;
+  const y=cwY+(CROSSWALK_H-PDH)/2;
+  el.style.cssText=`left:${startX}px;top:${y}px`;
+  ga.appendChild(el);
+  activePeds++;
+  pedWait.style.display='block';
+  obstacles.push({el,x:startX,y,type:'ped',dir:fromLeft?1:-1,done:false});
+}
+function scheduleSpawn(){
+  if(!running) return;
+  if(Math.random()<0.72) spawnCar(); else spawnCone();
+  const interval=Math.max(700,1500-baseSpeed*80);
+  spawnTimer=setTimeout(scheduleSpawn,interval);
+}
+
+/* ─── QUEUE SYSTEM ───────────────────────────────────────
+   On red/amber, sort cars in each lane by y (highest = closest
+   to stop line = slot 0). Each slot gets a unique target y so
+   cars line up without overlapping.
+   Stop line = just above the crosswalk (cwY clamped to visible range).
+──────────────────────────────────────────────────────── */
+function buildQueues(){
+  const byLane={};
+  for(const o of obstacles){
+    if(o.type!=='car') continue;
+    if(!byLane[o.lane]) byLane[o.lane]=[];
+    byLane[o.lane].push(o);
+  }
+  for(const lane in byLane){
+    byLane[lane].sort((a,b)=>b.y-a.y);
+    byLane[lane].forEach((car,idx)=>{car.slot=idx;});
+  }
+}
+function slotTarget(obs){
+  // Clamp stop line so cars never target a position above the screen
+  const stopY=Math.max(cwY, TH+CAR_GAP*2);
+  const frontY=stopY-TH-CAR_GAP;
+  return frontY-obs.slot*(TH+CAR_GAP);
+}
+
+/* ─── COLLISION ─── */
+function overlaps(ax,ay,aw,ah,bx,by,bw,bh,m){
+  m=m||5;
+  return ax+m<bx+bw&&ax+aw-m>bx&&ay+m<by+bh&&ay+ah-m>by;
+}
+function registerHit(type){
+  const pen=type==='ped'?2:1;
+  hits=Math.min(hits+pen,MAX_HITS);
+  updateHUD();
+  const f=document.createElement('div');
+  f.className='hit-flash';
+  ga.appendChild(f);
+  setTimeout(()=>f.remove(),420);
+  if(hits>=MAX_HITS) endGame();
+}
+function showRLWarn(){
+  const w=document.createElement('div');
+  w.textContent='🚨 RAN RED LIGHT! −1';
+  w.style.cssText='position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(255,71,87,.95);color:#fff;font-family:Orbitron,monospace;font-size:12px;font-weight:700;padding:9px 20px;border-radius:999px;box-shadow:0 0 22px rgba(255,71,87,.7);z-index:9;white-space:nowrap;pointer-events:none;';
+  ga.appendChild(w);
+  setTimeout(()=>w.remove(),1400);
+}
+
+/* ─── HUD ─── */
+function updateHUD(){
+  scoreVal.textContent=Math.floor(score)+' m';
+  hitsVal.textContent=hits+' / '+MAX_HITS;
+  hitsVal.className='hud-val'+(hits>=3?' danger':'');
+  speedVal.textContent=baseSpeed.toFixed(1);
+  speedFill.style.width=Math.min(100,(baseSpeed-1)/7*100)+'%';
+}
+
+/* ─── PLAYER ─── */
+function getPlayerX(){return LANES[playerLane]-PW/2;}
+function positionPlayer(){
+  playerEl.style.left=getPlayerX()+'px';
+  playerEl.style.top=PLAYER_TOP()+'px';
+}
+
+/* ─── GAME LOOP ─── */
+function gameLoop(ts){
+  if(!running) return;
+  if(paused){lastTime=ts;requestAnimationFrame(gameLoop);return;}
+
+  const dt=Math.min(ts-lastTime,50);
+  lastTime=ts;
+  const pSpd=braking?0:baseSpeed;
+
+  score+=pSpd*dt*0.005;
+  updateHUD();
+  updateDashes(dt,pSpd);
+
+  // Brake lights
+  playerEl.querySelectorAll('.bl').forEach(b=>b.setAttribute('opacity',braking?'1':'.5'));
+
+  // Queue slots — always run when crosswalk is active so cars stop at it on any light
+  if(cwActive){
+    buildQueues();
+  } else {
+    obstacles.forEach(o=>{if(o.type==='car'){o.slot=undefined;o.stopped=false;}});
+  }
+
+  // ── SCROLL CROSSWALK ──
+  if(cwActive){
+    cwY+=pSpd*dt*0.06; // scrolls at player speed — braking slows it too
+    cwEl.style.top=cwY+'px';
+
+    if(!cwPedsSpawned&&cwY>=0){
+      cwPedsSpawned=true;
+      const n=1+Math.floor(Math.random()*3);
+      for(let k=0;k<n;k++) setTimeout(()=>{if(running&&cwActive)spawnPed();},k*700);
+    }
+
+    if(cwY>GH+CROSSWALK_H){
+      cwEl.style.display='none';
+      cwActive=false;
+    }
+  }
+
+  const px=getPlayerX(), py=PLAYER_TOP();
+  const dead=[];
+
+  for(let i=0;i<obstacles.length;i++){
+    const obs=obstacles[i];
+
+    // ── PEDESTRIANS ──
+    if(obs.type==='ped'){
+      obs.x+=obs.dir*1.4;
+      obs.y=cwY+(CROSSWALK_H-PDH)/2; // ride the crosswalk vertically
+      obs.el.style.left=obs.x+'px';
+      obs.el.style.top=obs.y+'px';
+      const legs=obs.el.querySelectorAll('.pl div');
+      const fr=Math.floor(ts/160)%2;
+      if(legs[0]) legs[0].style.transform=fr?'translateY(-4px)':'';
+      if(legs[1]) legs[1].style.transform=fr?'':'translateY(-4px)';
+      if(obs.x<-PDW-50||obs.x>GW+50){
+        if(!obs.done){obs.done=true;onPedDone();}
+        dead.push(i);continue;
+      }
+      if(overlaps(px,py,PW,PH,obs.x,obs.y,PDW,PDH,4)){
+        registerHit('ped');
+        if(!obs.done){obs.done=true;onPedDone();}
+        dead.push(i);
+        if(!running) return;
+        continue;
+      }
+      continue;
+    }
+
+    // ── CONES ── (stop with player braking)
+    if(obs.type==='cone'){
+      if(!braking) obs.y+=pSpd*dt*0.06;
+      obs.el.style.top=obs.y+'px';
+      if(obs.y>GH+20){dead.push(i);continue;}
+      if(overlaps(px,py,PW,PH,obs.x,obs.y,CW_OBJ,CH_OBJ,5)){
+        registerHit('cone');dead.push(i);
+        if(!running) return;
+      }
+      continue;
+    }
+
+    // ── CARS ── move at baseSpeed independently; stop at crosswalk when active
+    let spd = baseSpeed;
+    if(cwActive && obs.slot !== undefined){
+      const target = slotTarget(obs);
+      const remaining = target - obs.y;
+      if(remaining <= 0){
+        obs.y = target; obs.stopped = true; spd = 0;
+      } else {
+        const bf = Math.min(1, remaining / 200);
+        spd = baseSpeed * Math.max(0.04, bf);
+        obs.stopped = false;
+      }
+    } else if(!cwActive){
+      obs.stopped = false;
+    }
+
+    if(!obs.stopped) obs.y+=spd*dt*0.06;
+    obs.el.style.top=obs.y+'px';
+
+    if(obs.y>GH+20){dead.push(i);continue;}
+    if(overlaps(px,py,PW,PH,obs.x,obs.y,TW,TH,5)){
+      registerHit('car');dead.push(i);
+      if(!running) return;
+    }
+  }
+
+  for(let i=dead.length-1;i>=0;i--){
+    obstacles[dead[i]].el.remove();
+    obstacles.splice(dead[i],1);
+  }
+
+  // Red-light crosswalk penalty
+  if(cwActive&&!cwPenalized&&(lightPhase==='red'||lightPhase==='amber')){
+    if(overlaps(px,py,PW,PH,0,cwY,GW,CROSSWALK_H,8)){
+      cwPenalized=true;
+      registerHit('redlight');
+      showRLWarn();
+    }
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+/* ─── LIFECYCLE ─── */
+function startGame(){
+  score=0;hits=0;playerLane=2;baseSpeed=3;
+  braking=false;paused=false;lightPhase='green';
+  activePeds=0;
+  cwActive=false;cwPenalized=false;cwPedsSpawned=false;cwY=-CROSSWALK_H;
+  clearLane=-1;obstacles=[];dashScrollAcc=0;
+
+  clearTimeout(lightTimer);clearTimeout(spawnTimer);clearInterval(rampTimer);
+  document.querySelectorAll('.tcar,.ped,.cone,.hit-flash').forEach(e=>e.remove());
+  cwEl.style.display='none';
+  pedWait.style.display='none';
+  document.getElementById('startScreen').style.display='none';
+  document.getElementById('gameOverScreen').style.display='none';
+  document.getElementById('pauseScreen').style.display='none';
+
+  buildRoad();
+  positionPlayer();
+  setLight('green');
+  pickClearLane();
+  updateHUD();
+  running=true;
+  lastTime=performance.now();
+
+  lightTimer=setTimeout(startAmber,GREEN_DUR);
+  rampTimer=setInterval(()=>{
+    if(!running||paused) return;
+    baseSpeed=Math.min(baseSpeed+0.3,8);
+    updateHUD();
+  },8000);
+  setTimeout(scheduleSpawn,1200);
+  requestAnimationFrame(gameLoop);
+}
+function endGame(){
+  running=false;
+  clearTimeout(lightTimer);clearTimeout(spawnTimer);clearInterval(rampTimer);
+  document.getElementById('finalScore').textContent=Math.floor(score);
+  document.getElementById('finalHits').textContent=hits;
+  document.getElementById('gameOverScreen').style.display='flex';
+}
+function togglePause(){
+  if(!running) return;
+  paused=!paused;
+  document.getElementById('pauseScreen').style.display=paused?'flex':'none';
+}
+
+/* ─── INPUT ─── */
+document.addEventListener('keydown',e=>{
+  if(e.key==='p'||e.key==='P'){togglePause();return;}
+  if(!running||paused) return;
+  if(e.key===' '){e.preventDefault();braking=true;}
+  if(e.key==='ArrowLeft'&&playerLane>0){playerLane--;positionPlayer();}
+  if(e.key==='ArrowRight'&&playerLane<NL-1){playerLane++;positionPlayer();}
+});
+document.addEventListener('keyup',e=>{if(e.key===' ')braking=false;});
+document.getElementById('btnStart').addEventListener('click',startGame);
+document.getElementById('btnRestart').addEventListener('click',startGame);
+document.getElementById('btnResume').addEventListener('click',togglePause);
+document.getElementById('btnFaster').addEventListener('click',()=>{baseSpeed=Math.min(baseSpeed+0.5,8);updateHUD();});
+document.getElementById('btnSlower').addEventListener('click',()=>{baseSpeed=Math.max(baseSpeed-0.5,1);updateHUD();});
+document.getElementById('tL').addEventListener('touchstart',e=>{e.preventDefault();if(running&&!paused&&playerLane>0){playerLane--;positionPlayer();}});
+document.getElementById('tR').addEventListener('touchstart',e=>{e.preventDefault();if(running&&!paused&&playerLane<NL-1){playerLane++;positionPlayer();}});
+document.getElementById('tB').addEventListener('touchstart',e=>{e.preventDefault();braking=true;});
+document.getElementById('tB').addEventListener('touchend',e=>{e.preventDefault();braking=false;});
+document.getElementById('pauseScreen').addEventListener('click',togglePause);
+
+setLight('green');
+</script>
+</body>
+</html>
